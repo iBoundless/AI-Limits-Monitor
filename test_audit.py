@@ -17,3 +17,19 @@ class ProbeTests(unittest.TestCase):
             self.assertEqual(probe(["test"]), ("error", None))
         run.return_value = subprocess.CompletedProcess([], 0, "{}", "")
         self.assertEqual(probe(["test"]), ("ok", {}))
+
+
+class QuotaTests(unittest.TestCase):
+    def test_percent(self):
+        from audit import remaining
+        for value in [None, -1, 101, True, "50"]:
+            self.assertIsNone(remaining(value))
+        self.assertEqual(remaining(100), 0)
+        self.assertEqual(remaining(26), 74)
+
+    def test_windows(self):
+        from audit import window_key as key
+        self.assertNotEqual(key("a","u","p","5h"), key("a","u","p","7d"))
+        self.assertNotEqual(key("a","u","","5h"), key("b","u","","5h"))
+        self.assertNotEqual(key("a","","p","5h"), key("b","","p","5h"))
+        self.assertEqual(key("a","u","p","5h"), key("b","u","p","5h"))

@@ -16,3 +16,16 @@ def probe(argv: list[str]) -> tuple[str, dict | list | None]:
     except (OSError, subprocess.CalledProcessError, ValueError):
         pass
     return "error", None
+
+
+def remaining(used: float | None) -> float | None:
+    if type(used) in (int, float) and 0 <= used <= 100:
+        return 100 - used
+    return None
+
+
+def window_key(source: str, account: str, pool: str, window: str) -> tuple[str, ...]:
+    """Source identifies a connection. Only pass confirmed provider-qualified pools."""
+    if account and pool and window:
+        return "shared", account, pool, window
+    return "local", source, account, pool, window

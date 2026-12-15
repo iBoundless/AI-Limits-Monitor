@@ -20,7 +20,10 @@ def get_limits() -> dict:
 @mcp.tool()
 def get_model_limits(model: str) -> list:
     """Search quota group names or sources (codex, claude, agy)."""
-    return [[g['source'],*row] for g in get_limits()['groups'] for row in g['rows']
+    state = get_limits()
+    if state.get('sameOpenAIAccount') and any(model.casefold()==name.casefold() for name in state.get('models',{}).get('openai',[])):
+        model = 'codex'
+    return [[g['source'],*row] for g in state['groups'] for row in g['rows']
             if model.casefold() in (g['source']+' '+row[0]).casefold()]
 
 

@@ -60,7 +60,8 @@ svg{display:block;width:100%;height:auto;overflow:visible;font-size:11px;fill:va
 <main><div class="row heading"><h1>Лимиты и прогноз</h1><small id="stamp">Загрузка...</small></div>
 <div class="dashboard"><section><h2>Остатки квот</h2><p class="muted">Нажмите на окно для просмотра истории</p><div id="rows"></div></section>
 <div class="analytics"><section><div class="row"><h2>История остатка</h2><select id="period" onchange="draw()"><option value="1">24 ч</option><option value="7">7 дней</option><option value="30">30 дней</option></select></div><div id="plot"></div></section>
-<section><h2>Без данных о квоте</h2><p>Google API · DeepSeek · Kimi · Z.AI · OpenCode · Zexkora</p><small>LM Studio: локальные модели</small></section></div></div></main>
+<section><h2>Балансы и другие источники</h2><div id="extra"></div><small>LM Studio: локальные модели</small></section></div></div>
+<section class="chart"><h2>Модели OpenCode</h2><div id="catalog"></div></section></main>
 <script>
 let samples=[],active
 const $=id=>document.getElementById(id)
@@ -95,6 +96,8 @@ async function load(){
   const response=await fetch('/history')
   samples=await response.json()
   const s=samples.at(-1),list=entries(s)
+  $('catalog').innerHTML=Object.entries(s.models||{}).map(([k,names])=>`<details><summary><b>${esc(k)}</b>${names.length} мод.<small>${k==='openai'&&s.sameOpenAIAccount?'Аккаунт Codex':k==='lmstudio'?'Локально':s.extra?.[k]?.status==='ok'?'Данные выше':'Квота неизвестна'}</small></summary><div class="detail">${names.map(esc).join(' · ')}</div></details>`).join('')
+  $('extra').innerHTML=Object.entries(s.extra||{}).map(([k,d])=>`<p class="row chart">${esc(k)}<b>${esc(d.status==='ok'?Object.entries(d.values).map(([unit,n])=>n+' '+unit).join(', '):d.status)}</b></p>`).join('')
   if(!list.some(([k])=>k===active))active=list[0]?.[0]
   $('stamp').textContent='Замер: '+new Date(s.ts*1000).toLocaleString('ru')
   $('rows').innerHTML=s.groups.filter(g=>!g.rows.length).map(g=>`<p>${esc(g.source)}: нет данных</p>`).join('')+list.map(([name,[,,v,reset]])=>`<button style="width:100%;margin-top:10px;text-align:left;--tone:var(--${v<=10?'bad':v<=20?'warn':'ok'})"><span class="row">${esc(name)}<b class="value">${v}%</b></span><span class="track"><i style="width:${v}%"></i></span><small>Сброс: ${reset?new Date(reset).toLocaleString('ru'):'не указан'}</small></button>`).join('')

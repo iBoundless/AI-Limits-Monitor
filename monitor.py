@@ -9,7 +9,8 @@ from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from audit import probe, remaining
 from extra import URLS, check, crossing, forecast
-from datetime import datetime
+from datetime import datetime, timezone
+from native import claude_read, codex_read, utc
 
 ROOT = Path(__file__).resolve().parent
 DB = ROOT / 'history.sqlite'
@@ -48,25 +49,37 @@ def parse(source, data):
                     rows.append((group['name'], bucket['window'], round(value*100, 1),
                                  bucket.get('reset_time')))
     else:
-        usage = data[0]['usage']
+        usage = data['rateLimits']
         for field in ('primary', 'secondary'):
             w = usage.get(field) or {}
             value = remaining(w.get('usedPercent'))
             if value is not None:
-                minutes = w.get('windowMinutes')
+                minutes = w.get('windowDurationMins')
                 period = {300:'5h', 10080:'weekly'}.get(minutes, field)
-                rows.append((NAMES[source], period, round(value, 1), w.get('resetsAt')))
+                reset = w.get('resetsAt')
+                rows.append((NAMES[source], period, round(value, 1),
+                             utc(datetime.fromtimestamp(reset,timezone.utc)) if reset is not None else None))
     return rows
 
 
 def fetch(source):
-    cmd = (['agy','usage','--json'] if source == 'agy' else
-           ['codexbar','usage','--provider',source,'--json'])
-    status, data = probe(cmd)
+    status,rows = 'ok',[]
     try:
-        rows = parse(source, data) if status == 'ok' else []
-    except (KeyError, TypeError, AttributeError, IndexError):
-        rows = []
+        if source=='codex':
+            rows = parse(source,codex_read())
+        elif source=='claude':
+            rows = claude_read()
+        else:
+            status,data = probe(['agy','usage','--json'])
+            rows = parse(source,data) if status=='ok' else []
+    except FileNotFoundError:
+        status = 'missing'
+    except TimeoutError:
+        status = 'timeout'
+    except PermissionError:
+        status = 'permission'
+    except (KeyError, TypeError, AttributeError, IndexError, OSError, EOFError, ValueError, OverflowError):
+        status = 'error'
     return {'source':source, 'status':('empty' if status=='ok' and not rows else status),
             'rows':rows}
 

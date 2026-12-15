@@ -12,5 +12,13 @@ class LiveTests(unittest.TestCase):
         self.assertEqual(rows,[('Gemini Models','5h',100,None)])
 
     def test_private(self):
-        rows=m.parse('codex',[{'usage':{'accountEmail':'SECRET','primary':{'usedPercent':100,'windowMinutes':300}}}])
-        self.assertEqual(rows,[('Codex','5h',0,None)])
+        rows=m.parse('codex',{'accountId':'SECRET','rateLimits':{'primary':{'usedPercent':100,'windowDurationMins':300,'resetsAt':1800000000}}})
+        self.assertEqual(rows,[('Codex','5h',0,'2027-01-15T08:00:00Z')])
+
+    def test_claude(self):
+        from native import claude_rows
+        from datetime import datetime, timezone
+        now=datetime(2026,12,31,22,tzinfo=timezone.utc)
+        self.assertEqual(claude_rows('Current session 0% used Current week (all models) 20% used Resets Jan 2, 9am (UTC) Current week (Sonnet) 4% used',now),
+                         [('Claude','5h',100,None),('Claude','weekly',80,'2027-01-02T09:00:00Z')])
+        self.assertEqual(claude_rows('Loading usage data... Nothing over 10%',now),[])

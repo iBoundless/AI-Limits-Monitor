@@ -4,3 +4,4 @@ history.sqlite*
 .venv/
 node_modules/
 *.tgz
+plugin/AI-Limits-Desktop.zip

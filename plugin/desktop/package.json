@@ -1,0 +1,6 @@
+{
+  "name": "ai-limits-desktop",
+  "version": "0.2.0",
+  "type": "module",
+  "exports": {"./gui-experimental":"./dist/gui-experimental.cjs"}
+}

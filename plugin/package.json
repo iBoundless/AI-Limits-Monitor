@@ -1,6 +1,6 @@
 {
   "name":"opencode-ai-limits-local","version":"0.1.0","type":"module",
-  "exports":{".":"./server.js","./gui-experimental":"./dist/gui-experimental.cjs"},
-  "files":["server.js","dist","rpc.js"],
+  "exports":{".":"./server.js"},
+  "files":["server.js","rpc.js"],
   "devDependencies":{"@opencode/plugin":"2.4.1","solid-js":"^1.9.0","vite":"^7","vite-plugin-solid":"^2.11.0","typescript":"^5.9.0"}
 }

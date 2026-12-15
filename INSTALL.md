@@ -75,14 +75,32 @@ opencode api post /api/rpc/ai-limits/snapshot --data '{"input":{}}' | python3 -c
 
 ## 5. Каждый компьютер с Desktop отдельно
 
-На Windows, macOS и Linux скачайте [только GUI ZIP](https://github.com/iBoundless/AI-Limits-Monitor/releases/latest/download/AI-Limits-Desktop.zip). Проверьте SHA-256 по описанию релиза. Распакуйте в новую папку. Должны быть только `ai-limits/package.json` и `ai-limits/dist/gui-experimental.cjs`. Не запускать Python, npm, CLI провайдеров и MCP на клиенте.
+Сначала выполните разделы 1-4 на сервере. На клиенте ставится только интерфейс.
+
+### Windows 10/11: одной командой
+
+Закройте OpenCode Desktop. На рабочем компьютере, а не в SSH-сессии, откройте PowerShell без прав администратора и выполните:
+
+```powershell
+irm https://raw.githubusercontent.com/iBoundless/AI-Limits-Monitor/main/install-windows.ps1 | iex
+```
+
+[install-windows.ps1](install-windows.ps1) скачивает GUI ZIP релиза v0.3.0 с GitHub, сверяет SHA-256, ставит плагин в `%USERPROFILE%\ai-limits` и добавляет путь в `plugins` глобального `opencode.json` или `opencode.jsonc` (учитывает `XDG_CONFIG_HOME`). Остальные настройки и комментарии сохраняются, запись старой версии AI Limits заменяется. Перед изменением создаются копии `opencode.json.bak-ДАТА` и `ai-limits.bak-ДАТА`. При поврежденном конфиге скрипт останавливается без изменений. К AI-провайдерам не обращается, ключи не читает. Повторный запуск безопасен.
+
+Ожидается строка `Done. Restart OpenCode Desktop...`. Если агент работает на сервере, он не может выполнить этот шаг сам: передайте команду пользователю. Затем переходите к проверке ниже.
+
+### macOS, Linux или ручная установка на Windows
+
+Скачайте [только GUI ZIP](https://github.com/iBoundless/AI-Limits-Monitor/releases/latest/download/AI-Limits-Desktop.zip). Проверьте SHA-256 по описанию релиза. Распакуйте в новую папку. Должны быть только `ai-limits/package.json` и `ai-limits/dist/gui-experimental.cjs`. Не запускать Python, npm, CLI провайдеров и MCP на клиенте.
 
 В глобальный `plugins` локального OpenCode добавьте абсолютный путь к распакованной папке `ai-limits`, сохранив остальные настройки. Примеры: `C:/Users/USER/ai-limits`, `/Users/USER/ai-limits`, `/home/USER/ai-limits`. Замените USER. Если установлена предыдущая версия, замените только ее путь. Конфигурация обычно в `~/.config/opencode/opencode.json` или `%USERPROFILE%\.config\opencode\opencode.json`.
+
+### Проверка на любой ОС
 
 В активной SSH-сессии вызовите `/limits`, сравните с CLI. В локальной сессии панель должна отказать в обновлении. Если Desktop классифицирует туннель как local, не отключайте защиту. Признак remote сам не гарантирует SSH. Для независимого веб-доступа запустите на клиенте `ssh -N -L 8765:127.0.0.1:8765 USER@SERVER` и откройте `http://127.0.0.1:8765/`. Для подтверждения сетевой изоляции отдельно проверьте исходящие соединения клиента при обновлении и обрыве SSH.
 
 ## 6. Откат и отчет
 
-Удалите только добавленные пути плагинов и запись `ai-limits` из настроек MCP, сохранив прочие изменения. Для новой установки `systemctl --user disable --now ai-limits.service`. Удаляйте ссылку `~/.local/bin/limits` только если она ведет на установленный `monitor.py`. Сохраните SQLite. Для отката обновления на чистой копии вернитесь к записанному SHA, восстановите зависимости и перезапустите службу.
+Удалите только добавленные пути плагинов и запись `ai-limits` из настроек MCP, сохранив прочие изменения. Для новой установки `systemctl --user disable --now ai-limits.service`. Удаляйте ссылку `~/.local/bin/limits` только если она ведет на установленный `monitor.py`. Сохраните SQLite. На Windows закройте Desktop, удалите путь `ai-limits` из `plugins` и папку `%USERPROFILE%\ai-limits`. Копию `opencode.json.bak-ДАТА` возвращайте, только если конфиг после установки не менялся. Для отката обновления на чистой копии вернитесь к записанному SHA, восстановите зависимости и перезапустите службу.
 
 В отчете укажите версию, подтвержденные результаты CLI, systemd, API, RPC и MCP, доступность каждого источника, статус установки Desktop и непроверенные этапы. Не включайте учетные данные.

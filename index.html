@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AI Limits | SSH</title>
+<link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--bg:#101217;--card:#191c23;--line:#303540;--ink:#f2f4fb;--muted:#a2aaba;--accent:#a99aff;--ok:#64d8af;--warn:#f8bb6b;--bad:#ff897d;--soft:#242833}
@@ -56,7 +57,7 @@ svg{display:block;width:100%;height:auto;overflow:visible;font-size:11px;fill:va
 @media(max-width:620px){.desktop{display:block}.desktop article{display:none}section{padding:14px}nav .tabs{order:3;width:100%}nav .tabs button{flex:1}summary{grid-template-columns:1.4fr 1fr;gap:6px}summary>small{grid-column:1/-1}.tabs button{padding:7px 9px}}
 </style>
 <header><nav><div class="brand"><span class="logo">▥</span> AI Limits <span class="pill">SSH</span></div>
-<button onclick="document.documentElement.classList.toggle('light')">Сменить тему</button></nav></header>
+<div><button id="refresh" onclick="refresh()">↻ Обновить</button> <button onclick="document.documentElement.classList.toggle('light')">Сменить тему</button></div></nav></header>
 <main><div class="row heading"><h1>Лимиты и прогноз</h1><small id="stamp">Загрузка...</small></div>
 <div class="dashboard"><section><h2>Остатки квот</h2><p class="muted">Нажмите на окно для просмотра истории</p><div id="rows"></div></section>
 <div class="analytics"><section><div class="row"><h2>История остатка</h2><select id="period" onchange="draw()"><option value="1">24 ч</option><option value="7">7 дней</option><option value="30">30 дней</option></select></div><div id="plot"></div></section>
@@ -67,7 +68,26 @@ let samples=[],active
 const $=id=>document.getElementById(id)
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const title=(g,r)=>(g.source==='agy'?'Antigravity / ':'')+r[0]+' · '+({weekly:'Неделя','5h':'5 ч'}[r[1]]||r[1])
-const entries=s=>s.groups.flatMap(g=>g.rows.map(r=>[title(g,r),r]))
+// The provider reports exhaustion per group; attribute it to the window with the lowest remainder.
+const entries=s=>s.groups.flatMap(g=>{const low=Math.min(...g.rows.map(r=>r[2]));return g.rows.map(r=>[title(g,r),r,!!g.blocked&&r[2]===low])})
+const due=s=>(s.groups.some(g=>g.rows.some(r=>r[2]<20))?60:300)+60
+function stamp(){
+ const s=samples.at(-1); if(!s)return
+ const age=Math.max(0,Math.round(Date.now()/1000-s.ts)),old=age>due(s)
+ $('stamp').textContent='Замер: '+new Date(s.ts*1000).toLocaleString('ru')+' · '+(age<60?age+' с назад':Math.floor(age/60)+' мин назад')+(old?' · ⚠ данные устарели':'')
+ $('stamp').style.color=old?'var(--bad)':''
+}
+async function refresh(){
+ const b=$('refresh'); b.disabled=true; b.textContent='Обновление...'
+ try{
+  const before=samples.at(-1)?.ts
+  const r=await fetch('/refresh',{method:'POST',headers:{'X-AI-Limits':'1'}})
+  if(!r.ok)throw 0
+  await load()
+  if(samples.at(-1)?.ts===before)$('stamp').textContent+=' · замер свежий (моложе 30 с), повторный запрос не нужен'
+ }catch{$('stamp').textContent='Не удалось обновить. Показаны прежние данные.'}
+ finally{b.disabled=false; b.textContent='↻ Обновить'}
+}
 function draw(){
  const now=samples.at(-1).ts, span=86400*Number($('period').value)
  const points=samples.filter(s=>s.ts>=now-span).map(s=>[s.ts,entries(s).find(([k])=>k===active)?.[1]])
@@ -99,12 +119,12 @@ async function load(){
   $('catalog').innerHTML=Object.entries(s.models||{}).map(([k,names])=>`<details><summary><b>${esc(k)}</b>${names.length} мод.<small>${k==='openai'&&s.sameOpenAIAccount?'Аккаунт Codex':k==='lmstudio'?'Локально':s.extra?.[k]?.status==='ok'?'Данные выше':'Квота неизвестна'}</small></summary><div class="detail">${names.map(esc).join(' · ')}</div></details>`).join('')
   $('extra').innerHTML=Object.entries(s.extra||{}).map(([k,d])=>`<p class="row chart">${esc(k)}<b>${esc(d.status==='ok'?Object.entries(d.values).map(([unit,n])=>n+' '+unit).join(', '):d.status)}</b></p>`).join('')
   if(!list.some(([k])=>k===active))active=list[0]?.[0]
-  $('stamp').textContent='Замер: '+new Date(s.ts*1000).toLocaleString('ru')
-  $('rows').innerHTML=s.groups.filter(g=>!g.rows.length).map(g=>`<p>${esc(g.source)}: нет данных</p>`).join('')+list.map(([name,[,,v,reset]])=>`<button style="width:100%;margin-top:10px;text-align:left;--tone:var(--${v<=10?'bad':v<=20?'warn':'ok'})"><span class="row">${esc(name)}<b class="value">${v}%</b></span><span class="track"><i style="width:${v}%"></i></span><small>Сброс: ${reset?new Date(reset).toLocaleString('ru'):'не указан'}</small></button>`).join('')
+  stamp()
+  $('rows').innerHTML=s.groups.filter(g=>!g.rows.length).map(g=>`<p>${esc(g.source)}: нет данных</p>`).join('')+list.map(([name,[,,v,reset],stop])=>`<button style="width:100%;margin-top:10px;text-align:left;--tone:var(--${stop||v<=10?'bad':v<=20?'warn':'ok'})"><span class="row">${esc(name)}<b class="value">${stop?'⛔ Исчерпан · ':''}${v}%</b></span><span class="track"><i style="width:${v}%"></i></span><small>Сброс: ${reset?new Date(reset).toLocaleString('ru'):'не указан'}</small></button>`).join('')
   document.querySelectorAll('#rows button').forEach((b,i)=>b.onclick=()=>{active=list[i][0];draw()})
   draw()
  }catch{$('stamp').textContent='Ошибка обновления. Данные могут устареть.'}
 }
-load();setInterval(load,60000)
+load();setInterval(load,60000);setInterval(stamp,10000)
 </script>
 </html>

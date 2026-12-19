@@ -13,8 +13,14 @@ def read(path):
 
 @mcp.tool()
 def get_limits() -> dict:
-    """Snapshot. Rows: quota group, window, percent remaining, reset UTC or null."""
-    return read('limits')
+    """Snapshot. Rows: quota group, window, percent remaining, reset UTC or null.
+    Group 'blocked' true means the provider reports the limit as exhausted.
+    'age_seconds' is the snapshot age; treat values above 'stale_after' as outdated."""
+    state = read('limits')
+    state['age_seconds'] = int(time.time()-state['ts'])
+    low = any(r[2] < 20 for g in state.get('groups',[]) for r in g['rows'])
+    state['stale_after'] = (60 if low else 300)+60
+    return state
 
 
 @mcp.tool()
@@ -29,9 +35,12 @@ def get_model_limits(model: str) -> list:
 
 @mcp.tool()
 def get_available_models() -> list:
-    """Quota groups with positive remaining quota in all reported windows."""
+    """Quota groups with positive remaining quota in all reported windows, not blocked by the provider."""
+    stopped = {g['source'] for g in get_limits()['groups'] if g.get('blocked')}
     groups = {}
     for source, name, _, value, _ in get_model_limits(''):
+        if source in stopped:
+            continue
         groups.setdefault((source,name),[]).append(value)
     return [list(key) for key, values in groups.items() if min(values)>0]
 

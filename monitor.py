@@ -62,11 +62,38 @@ def parse(source, data):
     return rows
 
 
+FAST, SLOW, MIN_FORCE = 60, 300, 30
+
+
+def blocked(source, data):
+    """Provider-reported exhaustion, independent of rounded percentages."""
+    if source != 'codex':
+        return False
+    limits = data.get('rateLimits') or {}
+    return data.get('ordinaryUsageAllowed') is False or bool(limits.get('rateLimitReachedType'))
+
+
+def interval(payload):
+    rows = [r for g in (payload or {}).get('groups',[]) for r in g.get('rows',[])]
+    return FAST if any(r[2] < 20 for r in rows) else SLOW
+
+
+def reuse(last, now, force):
+    if not last:
+        return False
+    age = now - last['ts']
+    if force:
+        return age < MIN_FORCE
+    return 'extra' in last and age < interval(last)
+
+
 def fetch(source):
-    status,rows = 'ok',[]
+    status,rows,stop = 'ok',[],False
     try:
         if source=='codex':
-            rows = parse(source,codex_read())
+            data = codex_read()
+            rows = parse(source,data)
+            stop = blocked(source,data)
         elif source=='claude':
             rows = claude_read()
         else:
@@ -81,7 +108,7 @@ def fetch(source):
     except (KeyError, TypeError, AttributeError, IndexError, OSError, EOFError, ValueError, OverflowError):
         status = 'error'
     return {'source':source, 'status':('empty' if status=='ok' and not rows else status),
-            'rows':rows}
+            'rows':rows, 'blocked':stop}
 
 
 def snapshot(force=False):
@@ -89,17 +116,22 @@ def snapshot(force=False):
         db.execute('CREATE TABLE IF NOT EXISTS samples(ts INTEGER PRIMARY KEY, payload TEXT)')
         db.execute('BEGIN IMMEDIATE')
         last = db.execute('SELECT ts,payload FROM samples ORDER BY ts DESC LIMIT 1').fetchone()
-        if not force and last and time.time()-last[0] < 300 and 'extra' in json.loads(last[1]):
-            return json.loads(last[1])
+        previous = json.loads(last[1]) if last else None
+        if reuse(previous, time.time(), force):
+            return previous
         with ThreadPoolExecutor(7) as pool:
             catalog = pool.submit(probe,['opencode','api','get','/api/model'])
             jobs = pool.map(fetch, NAMES)
             extra = dict(zip(URLS,pool.map(check,URLS)))
             groups = list(jobs)
         now = int(time.time())
-        old = json.loads(last[1]) if last else {}
+        old = previous or {}
         prior = {(g['source'],n,w):v for g in old.get('groups',[]) for n,w,v,_ in g['rows']}
         alerts = []
+        was_blocked = {g['source'] for g in old.get('groups',[]) if g.get('blocked')}
+        for g in groups:
+            if g.get('blocked') and g['source'] not in was_blocked:
+                alerts.append(f"{NAMES[g['source']]}: лимит исчерпан")
         for g in groups:
             for n,w,v,_ in g['rows']:
                 event = crossing(prior.get((g['source'],n,w),v),v)
@@ -139,8 +171,26 @@ def snapshot(force=False):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def local(self):
+        return self.headers.get('Host','').split(':')[0] in ('127.0.0.1','localhost')
+
+    def reply(self, body, mime='application/json'):
+        self.send_response(200)
+        self.send_header('Content-Type',mime+'; charset=utf-8')
+        self.send_header('Cache-Control','no-store')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        # Custom header forces a CORS preflight, so other sites cannot trigger refreshes.
+        if not self.local() or self.headers.get('X-AI-Limits') != '1':
+            return self.send_error(403)
+        if self.path != '/refresh':
+            return self.send_error(404)
+        self.reply(json.dumps(snapshot(force=True)).encode())
+
     def do_GET(self):
-        if self.headers.get('Host','').split(':')[0] not in ('127.0.0.1','localhost'):
+        if not self.local():
             return self.send_error(403)
         mime = 'application/json'
         if self.path == '/':
@@ -155,11 +205,7 @@ class Handler(BaseHTTPRequestHandler):
                     "ELSE json_remove(payload,'$.models','$.extra') END FROM samples ORDER BY ts"))+']').encode()
         else:
             return self.send_error(404)
-        self.send_response(200)
-        self.send_header('Content-Type',mime+'; charset=utf-8')
-        self.send_header('Cache-Control','no-store')
-        self.end_headers()
-        self.wfile.write(body)
+        self.reply(body, mime)
 
 
 if __name__ == '__main__':
@@ -180,7 +226,12 @@ if __name__ == '__main__':
             print(json.dumps(result,ensure_ascii=False))
         else:
             print('AI Limits  |  Остаток  |  Сброс UTC    Замер:',time.strftime('%F %T %Z',time.localtime(result['ts'])))
+            age = time.time()-result['ts']
+            if age > interval(result)+60:
+                print(f'ВНИМАНИЕ: данные устарели на {int(age//60)} мин. Обновить: limits --refresh')
             for group in result['groups']:
+                if group.get('blocked'):
+                    print(f"{NAMES[group['source']]}: ⛔ ЛИМИТ ИСЧЕРПАН (по данным провайдера)")
                 if not group['rows']:
                     print(group['source'], 'нет данных:', group['status'])
                 for name,window,value,reset in group['rows']:

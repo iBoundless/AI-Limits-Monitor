@@ -41,7 +41,7 @@ irm https://raw.githubusercontent.com/iBoundless/AI-Limits-Monitor/main/install-
 
 ### Эксплуатация
 
-Пользовательская служба `systemctl --user status ai-limits`. Интервал 300 секунд, история 31 день. Команды `limits`, `limits --refresh`, `limits --json`. Локальный HTTP на 127.0.0.1:8765: `/`, `/limits`, `/history`. На многопользовательской машине локальный порт доступен и другим локальным пользователям. Не публиковать наружу.
+Пользовательская служба `systemctl --user status ai-limits`. Интервал 300 секунд, при остатке ниже 20% каждые 60 секунд. История 31 день. Команды `limits`, `limits --refresh`, `limits --json`. Локальный HTTP на 127.0.0.1:8765: `/`, `/limits`, `/history`, `POST /refresh` (заголовок `X-AI-Limits: 1`, не чаще раза в 30 секунд; это же делает кнопка «Обновить»). Статус `blocked` у группы означает, что провайдер сам сообщил об исчерпании лимита. MCP возвращает `age_seconds` и `stale_after`. На многопользовательской машине локальный порт доступен и другим локальным пользователям. Не публиковать наружу.
 
 Для восстановления: `uv venv .venv`, `uv pip install -r requirements.txt`, ссылка `~/.local/bin/limits` на исполняемый `monitor.py`, `systemctl --user enable --now "$PWD/ai-limits.service"`. Установите нужные официальные CLI на сервере и выполните вход. Для Claude требуется доверенная папка (см. INSTALL.md). Модели берутся из `opencode api get /api/model`. При смене профиля история по имени группы не разделяется автоматически.
 

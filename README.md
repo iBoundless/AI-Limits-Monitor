@@ -12,7 +12,7 @@
 irm https://raw.githubusercontent.com/iBoundless/AI-Limits-Monitor/main/install-windows.ps1 | iex
 ```
 
-Откройте Desktop, войдите в SSH-сессию и введите `/limits`. Подробности, macOS и Linux: [INSTALL.md, раздел 5](INSTALL.md#5-каждый-компьютер-с-desktop-отдельно).
+Откройте Desktop, включите «Использование AI» в «Настройки > Расширения > Плагины» и разрешите `server-rpc`. В SSH-сессии под полем ввода появятся 5-часовой и недельный остатки выбранной модели. Нажатие или `/limits` открывает все лимиты. Нужен Desktop 2.6 или новее. Подробности, macOS и Linux: [INSTALL.md, раздел 5](INSTALL.md#5-каждый-компьютер-с-desktop-отдельно).
 
 ### Задание для LLM
 
@@ -45,7 +45,7 @@ irm https://raw.githubusercontent.com/iBoundless/AI-Limits-Monitor/main/install-
 
 Для восстановления: `uv venv .venv`, `uv pip install -r requirements.txt`, ссылка `~/.local/bin/limits` на исполняемый `monitor.py`, `systemctl --user enable --now "$PWD/ai-limits.service"`. Установите нужные официальные CLI на сервере и выполните вход. Для Claude требуется доверенная папка (см. INSTALL.md). Модели берутся из `opencode api get /api/model`. При смене профиля история по имени группы не разделяется автоматически.
 
-Для тестов `.venv/bin/python -m unittest -v`. MCP запускается `.venv/bin/python tools_ai.py` по stdio исключительно на сервере. Каталог `plugin` подключать только на сервере. Сборка Desktop на сервере: `cd plugin`, `npm ci`, `node --test guard.test.js`, `npx vite build`, `python3 package_desktop.py`. На каждом клиенте подключать только распакованную папку из `AI-Limits-Desktop.zip`. Панель требует активное нелокальное подключение; транспорт SSH задается в Desktop, флаг удаленного сервера сам по себе не подтверждает SSH.
+Для тестов `.venv/bin/python -m unittest -v`. MCP запускается `.venv/bin/python tools_ai.py` по stdio исключительно на сервере. Каталог `plugin` подключать только на сервере. Исходники панели Desktop в `plugin/gui`, сборка не нужна: `cd plugin`, `node --test gui.test.mjs` (Node.js 24), `python3 package_desktop.py`. На клиенты ставить только содержимое `AI-Limits-Desktop.zip`. Панель требует активное нелокальное подключение; транспорт SSH задается в Desktop, флаг удаленного сервера сам по себе не подтверждает SSH.
 
 Telegram выключен. Для запуска позже выделить отдельного бота без webhook, передать через закрытое окружение `AI_LIMITS_BOT_TOKEN` и `AI_LIMITS_CHAT_ID` (положительный ID владельца личного чата), затем `.venv/bin/python telegram_optional.py`. Не использовать токен бота, уже занятого другой службой.
 

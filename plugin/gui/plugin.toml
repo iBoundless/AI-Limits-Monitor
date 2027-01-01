@@ -1,0 +1,7 @@
+id = "ai-limits"
+name = "Использование AI"
+description = "Лимиты и балансы AI-провайдеров с удаленного сервера OpenCode"
+version = "0.5.1"
+contract = "1.22"
+entry = "init.ts"
+capabilities = ["server-rpc"]

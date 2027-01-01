@@ -85,15 +85,19 @@ opencode api post /api/rpc/ai-limits/snapshot --data '{"input":{}}' | python3 -c
 irm https://raw.githubusercontent.com/iBoundless/AI-Limits-Monitor/main/install-windows.ps1 | iex
 ```
 
-[install-windows.ps1](install-windows.ps1) скачивает GUI ZIP релиза v0.3.0 с GitHub, сверяет SHA-256, ставит плагин в `%USERPROFILE%\ai-limits` и добавляет путь в `plugins` глобального `opencode.json` или `opencode.jsonc` (учитывает `XDG_CONFIG_HOME`). Остальные настройки и комментарии сохраняются, запись старой версии AI Limits заменяется. Перед изменением создаются копии `opencode.json.bak-ДАТА` и `ai-limits.bak-ДАТА`. При поврежденном конфиге скрипт останавливается без изменений. К AI-провайдерам не обращается, ключи не читает. Повторный запуск безопасен.
+[install-windows.ps1](install-windows.ps1) скачивает GUI ZIP релиза v0.5.1 с GitHub, сверяет SHA-256 и ставит плагин в `%APPDATA%\rune-opencode\plugins\ai-limits`. Прежняя версия в этой папке заменяется, `opencode.json` не меняется. К AI-провайдерам скрипт не обращается, ключи не читает. Повторный запуск безопасен.
 
-Ожидается строка `Done. Restart OpenCode Desktop...`. Если агент работает на сервере, он не может выполнить этот шаг сам: передайте команду пользователю. Затем переходите к проверке ниже.
+Ожидается строка `Done. Restart OpenCode Desktop...`. Если агент работает на сервере, он не может выполнить этот шаг сам: передайте команду пользователю.
 
 ### macOS, Linux или ручная установка на Windows
 
-Скачайте [только GUI ZIP](https://github.com/iBoundless/AI-Limits-Monitor/releases/latest/download/AI-Limits-Desktop.zip). Проверьте SHA-256 по описанию релиза. Распакуйте в новую папку. Должны быть только `ai-limits/package.json` и `ai-limits/dist/gui-experimental.cjs`. Не запускать Python, npm, CLI провайдеров и MCP на клиенте.
+Скачайте [только GUI ZIP](https://github.com/iBoundless/AI-Limits-Monitor/releases/latest/download/AI-Limits-Desktop.zip) и проверьте SHA-256 по описанию релиза. Распакуйте в `%APPDATA%\rune-opencode\plugins` на Windows или `~/.config/opencode/plugins/` на macOS и Linux. Должен получиться файл `ai-limits/plugin.toml`. На macOS и Linux плагин не проверялся. Не запускать Python, npm, CLI провайдеров и MCP на клиенте.
 
-В глобальный `plugins` локального OpenCode добавьте абсолютный путь к распакованной папке `ai-limits`, сохранив остальные настройки. Примеры: `C:/Users/USER/ai-limits`, `/Users/USER/ai-limits`, `/home/USER/ai-limits`. Замените USER. Если установлена предыдущая версия, замените только ее путь. Конфигурация обычно в `~/.config/opencode/opencode.json` или `%USERPROFILE%\.config\opencode\opencode.json`.
+### Включение
+
+Откройте Desktop заново, включите «Использование AI» в «Настройки > Расширения > Плагины» и разрешите `server-rpc`. Записи старых версий (0.1-0.3) можно удалить из `plugins` локального `opencode.json`: формат `gui-experimental.cjs` Desktop 2.6 не загружает. Добавлять новую версию в `plugins` не нужно.
+
+Кнопка под полем ввода показывает 5-часовой и недельный остаток выбранной модели. Нажатие на нее или `/limits` открывает панель со всеми лимитами и историей.
 
 ### Проверка на любой ОС
 
@@ -101,6 +105,6 @@ irm https://raw.githubusercontent.com/iBoundless/AI-Limits-Monitor/main/install-
 
 ## 6. Откат и отчет
 
-Удалите только добавленные пути плагинов и запись `ai-limits` из настроек MCP, сохранив прочие изменения. Для новой установки `systemctl --user disable --now ai-limits.service`. Удаляйте ссылку `~/.local/bin/limits` только если она ведет на установленный `monitor.py`. Сохраните SQLite. На Windows закройте Desktop, удалите путь `ai-limits` из `plugins` и папку `%USERPROFILE%\ai-limits`. Копию `opencode.json.bak-ДАТА` возвращайте, только если конфиг после установки не менялся. Для отката обновления на чистой копии вернитесь к записанному SHA, восстановите зависимости и перезапустите службу.
+Удалите только добавленные пути плагинов и запись `ai-limits` из настроек MCP, сохранив прочие изменения. Для новой установки `systemctl --user disable --now ai-limits.service`. Удаляйте ссылку `~/.local/bin/limits` только если она ведет на установленный `monitor.py`. Сохраните SQLite. На Windows закройте Desktop и удалите папку `%APPDATA%\rune-opencode\plugins\ai-limits`. Для отката обновления на чистой копии вернитесь к записанному SHA, восстановите зависимости и перезапустите службу.
 
 В отчете укажите версию, подтвержденные результаты CLI, systemd, API, RPC и MCP, доступность каждого источника, статус установки Desktop и непроверенные этапы. Не включайте учетные данные.

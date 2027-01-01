@@ -104,7 +104,8 @@ def claude_read():
         termios.tcsetwinsize(slave,(55,140))
         with child(['claude','/usage'],stdin=slave,stdout=slave,stderr=slave,
                    cwd=cwd,
-                   env=dict(os.environ,TERM='xterm-256color',TZ='UTC',LC_ALL='C.UTF-8')) as proc:
+                   env=dict(os.environ,TERM='xterm-256color',TZ='UTC',LC_ALL='C.UTF-8',
+                            AGENTMEMORY_SDK_CHILD='1')) as proc:
             deadline = time.monotonic()+15
             buf = bytearray()
             rows = []

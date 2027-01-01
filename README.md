@@ -2,6 +2,8 @@
 
 Монитор квот для OpenCode Desktop через SSH: CLI, веб-панель, история SQLite, уведомления, пять MCP-инструментов и опциональный Telegram. Сбор данных происходит на Linux-сервере. На рабочем компьютере устанавливается только интерфейс.
 
+<img src="docs/desktop-panel.jpg" width="640" alt="Панель остатков лимитов в OpenCode Desktop: 5-часовые и недельные лимиты, баланс, история">
+
 **[Инструкция для установки агентом или вручную](INSTALL.md)** · [Клиент Desktop](https://github.com/iBoundless/AI-Limits-Monitor/releases/latest/download/AI-Limits-Desktop.zip) · [Аудит источников](docs/sources.md) · [Лицензия MIT](LICENSE)
 
 ### Клиент для Windows 10/11
